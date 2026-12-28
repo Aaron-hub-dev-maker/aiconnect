@@ -7,6 +7,7 @@ import { answerBlocks } from './answerMarkdown.ts';
 import type { AnswerBlock } from './answerMarkdown.ts';
 import type { InlineRun } from './answerInline.ts';
 import { namePages, pageTitles, withoutPartialPath } from './pageNames.ts';
+import type { PageNames } from './pageNames.ts';
 
 Object.assign(globalThis, { location: { origin: 'https://shop.test' } });
 
@@ -28,8 +29,8 @@ function written(runs: InlineRun[]): string {
   }).join('');
 }
 
-function shown(text: string): string {
-  const [block] = answerBlocks(text, false).map((item: AnswerBlock) => namePages(item, names));
+function shown(text: string, given: PageNames = names): string {
+  const [block] = answerBlocks(text, false).map((item: AnswerBlock) => namePages(item, given));
   return block.kind === 'paragraph' ? written(block.runs) : JSON.stringify(block);
 }
 
@@ -45,6 +46,18 @@ test('a page known by its path alone, or already named in the sentence, gets gen
   assert.equal(shown('Rentals: /rentals'), 'Rentals: [this page](/rentals)');
   assert.equal(shown('Our New projects are here: /projects/new'),
     'Our New projects are here: [this page](/projects/new)');
+});
+
+test('a page whose path spells its title reads as that title, since the path is no words of the sentence', () => {
+  const book = JSON.stringify({ title: 'Piranesi', url: '/books/piranesi' });
+  const spelled = { titles: pageTitles('Write to us on [Contact](/contact).', [book]), openPage: 'this page' };
+  assert.equal(shown('Write to us on /contact.', spelled), 'Write to us on [Contact](/contact).');
+  assert.equal(shown('Order it on `/books/piranesi`', spelled), 'Order it on [Piranesi](/books/piranesi)');
+  assert.equal(shown('Order it on [/books/piranesi](/books/piranesi)', spelled),
+    'Order it on [Piranesi](/books/piranesi)');
+  assert.equal(shown('Order it on https://shop.test/books/piranesi', spelled),
+    'Order it on [Piranesi](https://shop.test/books/piranesi)');
+  assert.equal(shown('Piranesi is on /books/piranesi', spelled), 'Piranesi is on [this page](/books/piranesi)');
 });
 
 test('a page the site never named becomes a link too, in a sentence, in code and as its own address', () => {

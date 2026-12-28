@@ -183,7 +183,19 @@ function namedRuns(runs: InlineRun[], names: PageNames, said: string): InlineRun
   });
 }
 
-const inBlock = (runs: InlineRun[], names: PageNames) => namedRuns(runs, names, runsText(runs).toLowerCase());
+// The words of a block, where a page's title may stand already: its text without the paths and the addresses it
+// writes. A path often spells its page's title, `/contact` for Contact or `/books/piranesi` for Piranesi, and once it
+// shows as a link the visitor reads that word nowhere else.
+function ownWords(runs: InlineRun[]): string {
+  return runs.map((run): string => {
+    if (run.kind === 'text' || run.kind === 'code') {
+      return run.text.replace(PATH, ' ');
+    }
+    return run.kind === 'link' && run.address ? ' ' : ownWords(run.runs);
+  }).join('');
+}
+
+const inBlock = (runs: InlineRun[], names: PageNames) => namedRuns(runs, names, ownWords(runs).toLowerCase());
 
 /** The block with each page of the site shown by its name where the answer writes its path. */
 export function namePages(block: AnswerBlock, names: PageNames): AnswerBlock {
