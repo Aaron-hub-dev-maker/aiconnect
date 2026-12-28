@@ -152,6 +152,19 @@ test('while streaming, a last line that starts with a pipe outside a table waits
   assert.deepEqual(shape('\x60\x60\x60\n| x'), ['code']);
 });
 
+test('while streaming, a line that starts with a pipe waits past its line break, until the next line starts', () => {
+  const shape = (source: string) => answerBlocks(source, true).map((block) => block.kind);
+  assert.deepEqual(shape('| Name | Price |\n'), []);
+  assert.deepEqual(shape('Plans:\n\n| Name | Price |\n'), ['paragraph']);
+  assert.doesNotMatch(JSON.stringify(answerBlocks('Plans:\n\n| Name | Price |\r\n', true)), /Name/);
+  assert.deepEqual(shape('| Name | Price |\n|'), []);
+  assert.deepEqual(shape('| Name | Price |\n|---|---|\n'), ['table']);
+  // A blank line or a line of words after it ends the wait.
+  assert.deepEqual(shape('| Name | Price |\n\n'), ['paragraph']);
+  assert.deepEqual(shape('| Name | Price |\nno table'), ['paragraph']);
+  assert.deepEqual(answerBlocks('| Name | Price |\n').map((block) => block.kind), ['paragraph']);
+});
+
 test('a quotation is the run of lines that start with the mark, read as blocks of its own', () => {
   const [quote, after] = answerBlocks('> Returns are free\n> within 30 days.\n>\n> - keep the box\n\nThen ask us.');
   assert.deepEqual(quote, { kind: 'quote', dir: 'ltr', blocks: [

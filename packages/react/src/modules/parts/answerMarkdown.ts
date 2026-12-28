@@ -13,7 +13,8 @@
 // at most. The line after a quotation that has no `>` starts a block of its own. A table or a quotation
 // that has not arrived whole is drawn from the lines received so far, and what could be the start of its
 // marks waits (a bare `>` draws nothing, a delimiter row of a table that is not whole waits for the rest of
-// it, and a last line that starts with a pipe waits for the delimiter row that would make it a table's header),
+// it, and a last line that starts with a pipe, with or without its line break, waits for the delimiter row that
+// would make it a table's header),
 // so the visitor never sees the marks themselves.
 
 import { inlineRuns, joinLine } from './answerInline.ts';
@@ -272,6 +273,14 @@ interface LinesState {
   open: OpenItem[];
 }
 
+// Whether the line at `at` starts with a pipe and the line after it, which could be the delimiter row of a table, has
+// not started: the line is the last one, or the last one is the empty line its line break opened. A model's tokens
+// often end on the line break of a table's header, ` |\n`, so the header stood alone until the next piece came.
+function waitsForDelimiter(lines: string[], at: number): boolean {
+  const last = lines.length - 1;
+  return TABLE_ROW.test(lines[at]) && (at === last || (at === last - 1 && lines[last] === ''));
+}
+
 // Reads the line at `at` into the blocks and returns how many lines it took. A table or a quotation takes the
 // lines that follow it too. A line that starts with a pipe at the end of a streaming answer waits.
 function readLine(state: LinesState, at: number): number {
@@ -290,7 +299,7 @@ function readLine(state: LinesState, at: number): number {
     return 1;
   }
   const taken = addQuote(state.blocks, state.reading, at) || addTable(state.blocks, lines, at);
-  if (taken === 0 && streaming && at === lines.length - 1 && TABLE_ROW.test(line)) {
+  if (taken === 0 && streaming && waitsForDelimiter(lines, at)) {
     return 1;
   }
   if (taken === 0) {
