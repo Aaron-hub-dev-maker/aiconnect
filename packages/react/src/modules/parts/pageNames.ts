@@ -31,6 +31,9 @@ const AMOUNT = /[\p{N}\p{Sc}%]\s*$/u;
 const DISK_FOLDER = /^\/(?:bin|dev|etc|home|opt|private|proc|root|src|tmp|usr|users|var)(?:\/|$)/i;
 const FILE_NAME = /\.(?!html?$|php$|pdf$|aspx?$)[a-z]\w{0,4}$/i;
 const PARTIAL_PATH = /(?<![\p{L}\p{N}/.:_~-])\/[\p{L}\p{N}\-._~%/]*$/u;
+// A query or a fragment written right after a page's path, as in `/search?q=clarke` or `/faq#returns`, is part of the
+// page's address. The page's title is the one of its path.
+const QUERY_OR_FRAGMENT = /^(?:\?[\p{L}\p{N}%][\p{L}\p{N}\-._~%/=&+]*)?(?:#[\p{L}\p{N}][\p{L}\p{N}\-._~%]*)?/u;
 
 // The path without the dots and slashes it ends on, which belong to the sentence.
 function withoutEnd(path: string): string {
@@ -137,13 +140,19 @@ function namedText(text: string, names: PageNames, said: string): InlineRun[] {
   const runs: InlineRun[] = [];
   let cursor = 0;
   for (const { 0: written, index } of text.matchAll(PATH)) {
+    // A path inside the query of the one before it, as in `/login?next=/cart`, is part of that address.
+    if (index < cursor) {
+      continue;
+    }
     const path = withoutEnd(written);
     if (isPage(path, text.slice(0, index))) {
       if (index > cursor) {
         runs.push({ kind: 'text', text: text.slice(cursor, index) });
       }
-      runs.push(pageLink(path, names, said));
-      cursor = index + (written.endsWith('/') ? written.length : path.length);
+      const end = index + (written.endsWith('/') ? written.length : path.length);
+      const rest = withoutEnd(QUERY_OR_FRAGMENT.exec(text.slice(end))?.[0] ?? '');
+      runs.push({ ...pageLink(path, names, said), href: path + rest } as InlineRun);
+      cursor = end + rest.length;
     }
   }
   if (cursor === 0) {

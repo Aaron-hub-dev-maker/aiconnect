@@ -82,6 +82,16 @@ test('a list, a table and a quotation name their pages too', () => {
   assert.match(JSON.stringify(quote), /Villa Azur/);
 });
 
+test('a query or a fragment written after a page\'s path stays in the link\'s address, under the page\'s title', () => {
+  assert.equal(shown('The fees are on /sell#fees.'), 'The fees are on [Sell with us](/sell#fees).');
+  assert.equal(shown('See /sell/#fees'), 'See [Sell with us](/sell#fees)');
+  assert.equal(shown('Sort them on /rentals?sort=price&page=2, by price.'),
+    'Sort them on [this page](/rentals?sort=price&page=2), by price.');
+  assert.equal(shown('Sign in on /login?next=/projects/new first'),
+    'Sign in on [this page](/login?next=/projects/new) first');
+  assert.equal(shown('Is it on /sell? Yes.'), 'Is it on [Sell with us](/sell)? Yes.');
+});
+
 test('while an answer streams, a path waits until it is whole', () => {
   assert.equal(withoutPartialPath('Look at /proj'), 'Look at ');
   assert.equal(withoutPartialPath('Look at /'), 'Look at ');
